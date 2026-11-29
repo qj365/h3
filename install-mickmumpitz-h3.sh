@@ -28,6 +28,7 @@
 #   WITH_RTX=0                     Bo qua node NVIDIA RTX (khong co GPU RTX / khong dung RTX 4K)
 #   WITH_CONTROLNET=0              Bo qua controlnet 4.5 GB (khong dung VIDEO REFERENCE)
 #   WITH_TURNAROUND=1              Cai them workflow H3-TURNAROUND + Orbit LoRA (mac dinh: khong cai)
+#   RESTART=1                      Tu khoi dong lai ComfyUI sau khi cai xong (chi khi khong co job dang chay)
 #   FORCE=1                        Ghi de workflow neu da co (mac dinh: bo qua file da co)
 #   VERIFY=0                       Bo qua kiem tra sha256 sau khi tai
 #   JOBS=3                         So file model tai song song (mac dinh: 3)
@@ -47,6 +48,7 @@ UPDATE_COMFY="${UPDATE_COMFY:-1}"
 WITH_RTX="${WITH_RTX:-1}"
 WITH_CONTROLNET="${WITH_CONTROLNET:-1}"
 WITH_TURNAROUND="${WITH_TURNAROUND:-0}"
+RESTART="${RESTART:-0}"
 FORCE="${FORCE:-0}"
 VERIFY="${VERIFY:-1}"
 H3_REF="${H3_REF:-main}"
@@ -516,6 +518,58 @@ fi
 TOTAL=0
 if [[ -s "$LOGDIR/total" ]]; then TOTAL="$(wc -l < "$LOGDIR/total")"; fi
 
+# ---------- khoi dong lai ComfyUI (RESTART=1) ----------
+# Tim tien trinh main.py cua dung COMFY_DIR, tat no, chay lai voi cung lenh. Khong lam gi neu:
+# dang co job chay/cho trong hang doi, hoac khong thay tien trinh (ComfyUI chua chay).
+comfy_pid() { # pid cua tien trinh ComfyUI (main.py) thuoc COMFY_DIR; rong neu khong co
+  local p cwd a
+  for p in $(pgrep -f 'main\.py' 2>/dev/null || true); do
+    [[ -r "/proc/$p/cmdline" ]] || continue
+    cwd="$(readlink "/proc/$p/cwd" 2>/dev/null || true)"
+    while IFS= read -r -d '' a; do
+      if [[ "$a" == "$COMFY_DIR/main.py" ]] || { [[ "$cwd" == "$COMFY_DIR" ]] && [[ "$a" == "main.py" || "$a" == "./main.py" ]]; }; then
+        echo "$p"; return 0
+      fi
+    done < "/proc/$p/cmdline"
+  done
+  return 0
+}
+
+restart_comfy() {
+  local pid="" args=() port=8188 q i
+  pid="$(comfy_pid)"
+  if [[ -z "$pid" ]]; then
+    warn "Khong thay ComfyUI dang chay trong $COMFY_DIR - tu chay lai: cd $COMFY_DIR && $PY main.py --listen"
+    return 0
+  fi
+  mapfile -d '' args < "/proc/$pid/cmdline"
+  for ((i = 0; i < ${#args[@]}; i++)); do
+    if [[ "${args[$i]}" == "--port" ]]; then port="${args[$((i + 1))]:-8188}"; fi
+  done
+  if command -v curl >/dev/null 2>&1; then
+    q="$(curl -s --max-time 5 "http://127.0.0.1:$port/queue" 2>/dev/null || true)"
+    if [[ -n "$q" && "$q" != *'"queue_running": []'* && "$q" != *'"queue_running":[]'* ]]; then
+      warn "ComfyUI dang co job chay - KHONG tu restart. Khi xong hay khoi dong lai ComfyUI thu cong"
+      return 0
+    fi
+  fi
+  log "Tat ComfyUI (pid $pid)"
+  kill "$pid" 2>/dev/null || true
+  for ((i = 0; i < 30; i++)); do kill -0 "$pid" 2>/dev/null || break; sleep 1; done
+  if kill -0 "$pid" 2>/dev/null; then kill -9 "$pid" 2>/dev/null || true; sleep 1; fi
+  sleep 3
+  # Neu supervisor/docker da tu bat lai thi khong bat them (tranh trung port)
+  if [[ -n "$(comfy_pid)" ]]; then
+    ok "ComfyUI da duoc tu khoi dong lai (supervisor)"
+    return 0
+  fi
+  log "Chay lai ComfyUI: ${args[*]}  (log: $COMFY_DIR/comfyui-restart.log)"
+  ( cd "$COMFY_DIR" || exit 1; exec setsid nohup "${args[@]}" ) > "$COMFY_DIR/comfyui-restart.log" 2>&1 < /dev/null &
+  disown 2>/dev/null || true
+  sleep 2
+  ok "Da khoi dong lai ComfyUI - doi vai chuc giay roi Ctrl+Shift+R tren trinh duyet"
+}
+
 # ---------- tong ket ----------
 
 if [[ "$DRY_RUN" == "1" ]]; then
@@ -525,16 +579,29 @@ fi
 
 echo
 ok "Hoan tat ($TOTAL file moi tai)"
+CV="$(grep -oE '__version__ = "[^"]+"' "$COMFY_DIR/comfyui_version.py" 2>/dev/null | cut -d'"' -f2 || true)"
+if [[ -n "$CV" ]]; then
+  if [[ "$(printf '%s\n0.37.0\n' "$CV" | sort -V | head -1)" == "0.37.0" ]]; then
+    ok "ComfyUI tren dia: $CV (>= 0.37.0)"
+  else
+    warn "ComfyUI tren dia: $CV < 0.37.0 - workflow can >= 0.37.0 (buoc cap nhat that bai? xem log o tren)"
+  fi
+fi
 echo
 du -shL "$M/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors" \
         "$M/text_encoders/qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors" \
         "$M"/vae/minimax_h3_*_vae_*.safetensors "$M"/loras/minimax_h3_{turbo,flf2v}*.safetensors \
         "$M/upscale_models/RealESRGAN_x2.pth" "$M"/model_patches/minimax_h3_fun_controlnet*.safetensors 2>/dev/null || true
 
+if [[ "$RESTART" == "1" ]]; then
+  echo
+  restart_comfy
+fi
+
 cat <<EOT
 
 Buoc tiep theo:
-  1. Khoi dong lai ComfyUI
+  1. Khoi dong lai ComfyUI (bo qua neu da dung RESTART=1) - UI van bao ban cu cho den khi restart
   2. Tren trinh duyet bam Ctrl+Shift+R
   3. Workflow > Browse > MickmumpitzH3 > chon H3-IMAGE / H3-VIDEO / H3-VOICE / H3-UPSCALE / H3-UPSCALE-RTX4K
   4. Node Load CLIP phai de type = minimax
