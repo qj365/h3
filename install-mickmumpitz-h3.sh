@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # install-mickmumpitz-h3.sh - Cai dat DUNG cac thanh phan cua bo workflow "Make your own AI"
-# (Mickmumpitz MiniMax H3 - 6 workflow):
-#   H3-IMAGE, H3-VIDEO, H3-VOICE, H3-TURNAROUND, H3-UPSCALE, H3-UPSCALE-RTX4K
+# (Mickmumpitz MiniMax H3):
+#   H3-IMAGE, H3-VIDEO, H3-VOICE, H3-UPSCALE, H3-UPSCALE-RTX4K  (+ H3-TURNAROUND neu WITH_TURNAROUND=1)
 #
 # Chay SAU khi da cai ComfyUI. Chay 1 lenh, khong can tao file:
 #
@@ -17,16 +17,17 @@
 #       text_encoders    : qwen3vl_32b_minimax_h3_nvfp4_awq                 (15.7 GB)
 #       vae              : minimax_h3_video_vae_fp16 + minimax_h3_audio_vae_fp32 (0.6 GB)
 #       loras            : minimax_h3_turbo_v4_step600_ema_pruned_comfyui (620 MB)
-#                          minimax_h3_flf2v_lora_v1 (155 MB, Orbit LoRA cho TURNAROUND)
+#                          (+ minimax_h3_flf2v_lora_v1 155 MB, Orbit LoRA, chi khi WITH_TURNAROUND=1)
 #       upscale_models   : RealESRGAN_x2.pth (64 MB)
 #       model_patches    : minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot (4.2 GB, VIDEO REFERENCE)
-#   - 6 workflow vao user/default/workflows/MickmumpitzH3
+#   - 5 workflow (6 neu WITH_TURNAROUND=1) vao user/default/workflows/MickmumpitzH3
 #
 # Bien moi truong (deu tuy chon):
 #   COMFY_DIR=/workspace/ComfyUI   Thu muc ComfyUI (mac dinh: tu tim)
 #   UPDATE_COMFY=0                 Bo qua buoc cap nhat ComfyUI
 #   WITH_RTX=0                     Bo qua node NVIDIA RTX (khong co GPU RTX / khong dung RTX 4K)
-#   WITH_CONTROLNET=0              Bo qua controlnet 4.2 GB (khong dung VIDEO REFERENCE)
+#   WITH_CONTROLNET=0              Bo qua controlnet 4.5 GB (khong dung VIDEO REFERENCE)
+#   WITH_TURNAROUND=1              Cai them workflow H3-TURNAROUND + Orbit LoRA (mac dinh: khong cai)
 #   FORCE=1                        Ghi de workflow neu da co (mac dinh: bo qua file da co)
 #   VERIFY=0                       Bo qua kiem tra sha256 sau khi tai
 #   JOBS=3                         So file model tai song song (mac dinh: 3)
@@ -45,6 +46,7 @@ set -Eeuo pipefail
 UPDATE_COMFY="${UPDATE_COMFY:-1}"
 WITH_RTX="${WITH_RTX:-1}"
 WITH_CONTROLNET="${WITH_CONTROLNET:-1}"
+WITH_TURNAROUND="${WITH_TURNAROUND:-0}"
 FORCE="${FORCE:-0}"
 VERIFY="${VERIFY:-1}"
 H3_REF="${H3_REF:-main}"
@@ -333,7 +335,7 @@ step_workflows() {
   W="$COMFY_DIR/user/default/workflows/MickmumpitzH3"
 
   if [[ "$DRY_RUN" == "1" ]]; then
-    echo "    anime/*.json (6 file) -> $W"
+    echo "    anime/*.json (WITH_TURNAROUND=$WITH_TURNAROUND) -> $W"
     return 0
   fi
 
@@ -348,6 +350,7 @@ step_workflows() {
   mkdir -p "$W"
   while IFS= read -r -d '' f; do
     n="$(basename "$f")"
+    if [[ "$WITH_TURNAROUND" != "1" && "$n" == *TURNAROUND* ]]; then continue; fi
     if [[ -e "$W/$n" && "$FORCE" != "1" ]]; then
       skip=$((skip + 1))
     else
@@ -486,8 +489,10 @@ echo
 log "=== LoRA ==="
 bg download "$DR/minimax_h3_turbo_v4_step600_ema_pruned_comfyui.safetensors" \
          "$M/loras/minimax_h3_turbo_v4_step600_ema_pruned_comfyui.safetensors"
-bg download "$PD/minimax_h3_flf2v_lora_v1.safetensors" \
-         "$M/loras/minimax_h3_flf2v_lora_v1.safetensors"
+if [[ "$WITH_TURNAROUND" == "1" ]]; then
+  bg download "$PD/minimax_h3_flf2v_lora_v1.safetensors" \
+           "$M/loras/minimax_h3_flf2v_lora_v1.safetensors"
+fi
 
 echo
 log "=== Upscale + model patch ==="
@@ -531,7 +536,7 @@ cat <<EOT
 Buoc tiep theo:
   1. Khoi dong lai ComfyUI
   2. Tren trinh duyet bam Ctrl+Shift+R
-  3. Workflow > Browse > MickmumpitzH3 > chon H3-IMAGE / H3-VIDEO / H3-VOICE / H3-TURNAROUND / H3-UPSCALE / H3-UPSCALE-RTX4K
+  3. Workflow > Browse > MickmumpitzH3 > chon H3-IMAGE / H3-VIDEO / H3-VOICE / H3-UPSCALE / H3-UPSCALE-RTX4K
   4. Node Load CLIP phai de type = minimax
   5. Neu node con do: Manager > Install Missing Custom Nodes > khoi dong lai
 EOT

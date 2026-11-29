@@ -35,17 +35,17 @@ Chi model cua workflow 02 va 04 duoc tai; cac workflow khac can them model rieng
 bash <(curl -fsSL https://raw.githubusercontent.com/qj365/h3/main/install-mickmumpitz-h3.sh)
 ```
 
-Workflow: `H3-IMAGE`, `H3-VIDEO`, `H3-VOICE`, `H3-TURNAROUND`, `H3-UPSCALE`, `H3-UPSCALE-RTX4K` (thư mục `anime/`, cài vào `user/default/workflows/MickmumpitzH3`).
+Workflow: `H3-IMAGE`, `H3-VIDEO`, `H3-VOICE`, `H3-UPSCALE`, `H3-UPSCALE-RTX4K`; thêm `H3-TURNAROUND` nếu `WITH_TURNAROUND=1` (thư mục `anime/`, cài vào `user/default/workflows/MickmumpitzH3`).
 
 | Thành phần | File | Thư mục |
 |---|---|---|
 | Diffusion | `minimax_h3_ref2va_pruned_int8_convrot` | `models/diffusion_models` |
 | Text encoder | `qwen3vl_32b_minimax_h3_nvfp4_awq` | `models/text_encoders` |
 | VAE | `minimax_h3_video_vae_fp16` + `minimax_h3_audio_vae_fp32` | `models/vae` |
-| LoRA | `minimax_h3_turbo_v4_step600_ema_pruned_comfyui`, `minimax_h3_flf2v_lora_v1` (Orbit, TURNAROUND) | `models/loras` |
+| LoRA | `minimax_h3_turbo_v4_step600_ema_pruned_comfyui`, `minimax_h3_flf2v_lora_v1` (Orbit, chỉ khi `WITH_TURNAROUND=1`) | `models/loras` |
 | Upscale | `RealESRGAN_x2.pth` | `models/upscale_models` |
 | Model patch | `minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot` (VIDEO REFERENCE) | `models/model_patches` |
 | Custom node | KJNodes, Mickmumpitz Nodes, rgthree-comfy, MMH3 Ultimate Upscale, NVIDIA RTX nodes (+ `nvidia-vfx`) | `custom_nodes` |
 
-Tùy chọn: `WITH_RTX=0` (bỏ node RTX 4K), `WITH_CONTROLNET=0` (bỏ controlnet 4.5 GB), cùng các biến `JOBS`, `UPDATE_COMFY`, `FORCE`, `VERIFY`, `DRY_RUN`, `COMFY_DIR` như v1.
+Tùy chọn: `WITH_TURNAROUND=1` (cài thêm TURNAROUND, mặc định tắt), `WITH_RTX=0` (bỏ node RTX 4K), `WITH_CONTROLNET=0` (bỏ controlnet 4.5 GB), cùng các biến `JOBS`, `UPDATE_COMFY`, `FORCE`, `VERIFY`, `DRY_RUN`, `COMFY_DIR` như v1.
 File model trùng tên đã tải ở `h3/` bởi v1 được dùng lại bằng hard link (không tải lại, không tốn thêm dung lượng).
