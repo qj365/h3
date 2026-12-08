@@ -22,6 +22,7 @@
 #   FORCE=1                        Ghi de workflow/anh/video mau neu da co (mac dinh: bo qua file da co)
 #   VERIFY=0                       Bo qua kiem tra sha256 sau khi tai
 #   JOBS=3                         So file model tai song song (mac dinh: 3)
+#   CONN=16                        So ket noi aria2c cho moi file, 1-16 (mac dinh: 16)
 #   H3_REF=main                    Nhanh cua repo qj365/h3
 #   DRY_RUN=1                      Chi liet ke, khong tai
 #   HF_TOKEN=hf_xxx                Token Hugging Face neu can
@@ -38,6 +39,8 @@ FORCE="${FORCE:-0}"
 VERIFY="${VERIFY:-1}"
 H3_REF="${H3_REF:-main}"
 JOBS="${JOBS:-3}"
+CONN="${CONN:-16}"
+[[ "$CONN" =~ ^([1-9]|1[0-6])$ ]] || CONN=16   # aria2c chi cho toi da 16
 DRY_RUN="${DRY_RUN:-0}"
 
 HF="https://huggingface.co/Comfy-Org/MiniMax-H3/resolve/main"
@@ -142,7 +145,7 @@ if ! command -v aria2c >/dev/null 2>&1; then
 fi
 
 if command -v aria2c >/dev/null 2>&1; then
-  DL="aria2c"; ok "Tai bang aria2c (8 luong song song)"
+  DL="aria2c"; ok "Tai bang aria2c ($CONN luong song song)"
 elif command -v curl >/dev/null 2>&1; then
   DL="curl"
 elif command -v wget >/dev/null 2>&1; then
@@ -189,7 +192,7 @@ fetch_file() {
     aria2c)
       local a=()
       [[ -n "${HF_TOKEN:-}" ]] && a=(--header "Authorization: Bearer $HF_TOKEN")
-      aria2c -c -x8 -s8 -k1M --console-log-level=warn --summary-interval=15 \
+      aria2c -c -x"$CONN" -s"$CONN" -k1M --console-log-level=warn --summary-interval=15 \
         "${a[@]}" -d "$dir" -o "$name" "$url" \
         || { warn "Dia: $(df -h "$dir" 2>/dev/null | awk 'NR==2{print $4" trong / "$2" ("$5" da dung)"}')"
              die "Tai that bai: $name (neu het dung luong: xoa file khong dung roi chay lai, se tiep tuc tai)"; }

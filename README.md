@@ -19,7 +19,7 @@ Script cai:
 | 37 anh/video/audio mau Ep41 | `input/` |
 
 Script chay song song: cap nhat ComfyUI + cai Pixaroma + chep workflow chay nen trong luc tai model (toi da `JOBS=3` file cung luc), cap nhat ComfyUI len ban moi nhat, kiem tra sha256 sau khi tai va tu tai lai file hong.
-Tuy chon (`JOBS=3`, `UPDATE_COMFY=0`, `WITH_PIXAROMA=0`, `FORCE=1`, `VERIFY=0`, `DRY_RUN=1`, `COMFY_DIR=...`) nam o dau file script.
+Tuy chon (`JOBS=3`, `CONN=16`, `UPDATE_COMFY=0`, `WITH_PIXAROMA=0`, `FORCE=1`, `VERIFY=0`, `DRY_RUN=1`, `COMFY_DIR=...`) nam o dau file script.
 
 ```bash
 DRY_RUN=1 COMFY_DIR=/workspace/ComfyUI bash <(curl -fsSL https://raw.githubusercontent.com/qj365/h3/main/install-minimax-h3.sh)
@@ -47,5 +47,5 @@ Workflow: `H3-IMAGE`, `H3-VIDEO`, `H3-VOICE`, `H3-UPSCALE`, `H3-UPSCALE-RTX4K`; 
 | Model patch | `minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot` (VIDEO REFERENCE) | `models/model_patches` |
 | Custom node | KJNodes, Mickmumpitz Nodes, rgthree-comfy, MMH3 Ultimate Upscale, NVIDIA RTX nodes (+ `nvidia-vfx`) | `custom_nodes` |
 
-Tùy chọn: `RESTART=1` (tự khởi động lại ComfyUI sau khi cài; bỏ qua nếu đang có job chạy), `WITH_TURNAROUND=1` (cài thêm TURNAROUND, mặc định tắt), `WITH_RTX=0` (bỏ node RTX 4K), `WITH_CONTROLNET=0` (bỏ controlnet 4.5 GB), cùng các biến `JOBS`, `UPDATE_COMFY`, `FORCE`, `VERIFY`, `DRY_RUN`, `COMFY_DIR` như v1.
+Tùy chọn: `RESTART=1` (tự khởi động lại ComfyUI sau khi cài; bỏ qua nếu đang có job chạy), `WITH_TURNAROUND=1` (cài thêm TURNAROUND, mặc định tắt), `WITH_RTX=0` (bỏ node RTX 4K), `WITH_CONTROLNET=0` (bỏ controlnet 4.5 GB), cùng các biến `JOBS`, `CONN`, `UPDATE_COMFY`, `FORCE`, `VERIFY`, `DRY_RUN`, `COMFY_DIR` như v1.
 File model trùng tên đã tải ở `h3/` bởi v1 được dùng lại bằng hard link (không tải lại, không tốn thêm dung lượng).
